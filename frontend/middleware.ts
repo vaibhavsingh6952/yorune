@@ -21,7 +21,10 @@ export function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
-// Configure which paths the middleware should run on
+// Configure which paths the middleware should run on.
+// `.*\..*` excludes any static file request (favicon.ico, icon.svg, images,
+// fonts, etc.) so those assets load on public pages instead of being redirected
+// to /login. API routes and Next's static/image handlers are excluded too.
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
+  matcher: ['/((?!api|_next/static|_next/image|.*\\..*).*)'],
 };
