@@ -35,3 +35,5 @@ logs/
 
 FIXES.md
 YORUNE_CODEBASE_EXTRACTION.md
+.neon
+node_modules/

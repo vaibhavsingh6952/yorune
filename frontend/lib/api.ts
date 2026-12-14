@@ -1,4 +1,12 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api"
+// In production the frontend talks to its own origin under /api, and a Next.js
+// rewrite (see next.config.ts) proxies those requests to the backend on Render.
+// Keeping requests same-origin means the auth/CSRF cookies are first-party, so
+// the Vercel middleware can read the `token` cookie and CORS never kicks in.
+// Local development talks to the Spring backend directly on :8080.
+// NEXT_PUBLIC_API_URL can override either default (e.g. a custom backend).
+const API_BASE_URL =
+    process.env.NEXT_PUBLIC_API_URL ||
+    (process.env.NODE_ENV === "production" ? "/api" : "http://localhost:8080/api")
 
 function readCookie(name: string): string | null {
     const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'))

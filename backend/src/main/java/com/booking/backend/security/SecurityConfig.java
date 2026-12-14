@@ -1,5 +1,6 @@
 package com.booking.backend.security;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -21,6 +22,17 @@ import java.util.List;
 
 @Configuration
 public class SecurityConfig {
+    /**
+     * Comma-separated list of browser origins allowed to call the API directly.
+     * Overridable with the APP_CORS_ALLOWED_ORIGINS env var. The defaults cover
+     * local dev (localhost:3000) and the deployed frontend on Vercel
+     * (yorune.space / www.yorune.space). Even with the Vercel same-origin proxy,
+     * the proxy forwards the browser's Origin header, so the public domain must
+     * still be allow-listed here.
+     */
+    @Value("${app.cors.allowed-origins:http://localhost:3000,https://yorune.space,https://www.yorune.space}")
+    private String allowedOrigins;
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -37,7 +49,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of("http://localhost:3000"));
+        config.setAllowedOrigins(List.of(allowedOrigins.split("\\s*,\\s*")));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         config.setAllowedHeaders(List.of(HttpHeaders.CONTENT_TYPE, HttpHeaders.AUTHORIZATION, "X-XSRF-TOKEN"));
         config.setAllowCredentials(true);
