@@ -1,68 +1,96 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { fetchWithAuth } from '@/lib/api';
+import AuthShell from '@/components/AuthShell';
+
+const inputClass =
+    'w-full bg-white border border-line rounded-md px-3.5 py-2.5 text-ink placeholder:text-stone-400 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent';
 
 export default function LoginPage() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
+    const [submitting, setSubmitting] = useState(false);
     const router = useRouter();
 
     const handleLogin = async (e: React.SyntheticEvent<HTMLFormElement>) => {
-        e.preventDefault(); // stop the browser to refresh when a form is submitted
+        e.preventDefault(); // stop the browser from refreshing when the form is submitted
         setError('');
+        setSubmitting(true);
 
-        try{
-            const res = await fetch('http://localhost:8080/api/auth/login', {
+        try {
+            // fetchWithAuth bootstraps the XSRF cookie, sends X-XSRF-TOKEN and
+            // credentials: 'include' so the HttpOnly auth cookie is stored on success.
+            await fetchWithAuth('/auth/login', {
                 method: 'POST',
-                headers: { 'Content-type': 'application/json'},
                 body: JSON.stringify({ email, password }),
             });
-            if(!res.ok) throw new Error('Invalid email or password');
-            const data = await res.json();
-            localStorage.setItem('token',data.token);
             router.push('/dashboard');
-        }
-        catch(err: any) {
-            setError(err.message);
+        } catch (err: unknown) {
+            setError(
+                err instanceof Error && err.message && err.message !== 'API request failed'
+                    ? err.message
+                    : 'Invalid email or password',
+            );
+            setSubmitting(false);
         }
     };
-    
+
     return (
-        <main className="min-h-screen bg-gray-950 text-white flex items-center justify-center p-6">
-            <div className="w-full max-w-md bg-gray-900 border border-gray-800 p-8 rounded-2xl shadow-xl">
-                <h1 className="text-2xl font-bold mb-6 text-center">Sign in to Yorune</h1>
-                {error && <div className="bg-red-500/10 border border-red-500 text-red-400 p-3 rounded-lg mb-4 text-sm">{error}</div>}
-                
-                <form onSubmit={handleLogin} className="space-y-4">
-                    <div>
-                        <label className="block text-sm text-gray-400 mb-1">Email Address</label>
-                        <input
-                            type="email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            className="w-full bg-gray-950 border border-gray-800 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-amber-500"
-                            required
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-sm text-gray-400 mb-1">Password</label>
-                        <input
-                            type="password"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            className="w-full bg-gray-950 border border-gray-800 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-amber-500"
-                            required
-                        />
-                    </div>
-                    <button
-                        type="submit"
-                        className="w-full bg-amber-600 hover:bg-amber-500 text-white py-2.5 rounded-lg font-medium transition"
-                    >
-                        Sign In
-                    </button>
-                </form>
-            </div>
-        </main>
+        <AuthShell
+            title="Welcome back"
+            subtitle="Log in to see what is free today."
+            footer={
+                <>
+                    New here?{' '}
+                    <Link href="/signup" className="text-accent font-medium underline underline-offset-2 hover:text-accent-dark">
+                        Create an account
+                    </Link>
+                </>
+            }
+        >
+            {error && (
+                <p role="alert" className="mb-5 border-l-2 border-red-600 bg-red-50 px-3 py-2 text-sm text-red-800">
+                    {error}
+                </p>
+            )}
+
+            <form onSubmit={handleLogin} className="space-y-5">
+                <div>
+                    <label htmlFor="email" className="block text-sm font-medium mb-1.5">Email</label>
+                    <input
+                        id="email"
+                        type="email"
+                        autoComplete="email"
+                        placeholder="you@example.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className={inputClass}
+                        required
+                    />
+                </div>
+                <div>
+                    <label htmlFor="password" className="block text-sm font-medium mb-1.5">Password</label>
+                    <input
+                        id="password"
+                        type="password"
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className={inputClass}
+                        required
+                    />
+                </div>
+                <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full bg-accent hover:bg-accent-dark text-white py-3 rounded-md font-medium transition-colors disabled:opacity-60"
+                >
+                    {submitting ? 'Logging in...' : 'Log in'}
+                </button>
+            </form>
+        </AuthShell>
     );
 }

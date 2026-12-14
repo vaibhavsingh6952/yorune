@@ -4,7 +4,9 @@ export function useBookingStream(resourceId: number) {
     const [availabilityStatus, setAvailabilityStatus] = useState<string>('AVAILABLE');
 
     useEffect(() => {
-        const eventSource = new EventSource(`http://localhost:8080/api/stream/bookings`);
+        const eventSource = new EventSource(`http://localhost:8080/api/bookings/stream`, {
+            withCredentials: true,
+        });
 
         eventSource.onmessage = (event) => {
             const data = JSON.parse(event.data);

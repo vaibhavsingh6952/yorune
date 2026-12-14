@@ -25,16 +25,25 @@ public class BookingEventPublisher {
     private final Sinks.Many<BookingEvent> sink = Sinks.many().multicast().onBackpressureBuffer();
 
     public void publishEvent(BookingEvent event) {
-        kafkaTemplate.send(SSE_TOPIC, event.bookingId().toString(), event)
-                .whenComplete((result, ex) -> {
-                    if (ex != null) {
-                        log.error("Failed to publish {} event for booking ID {} to Kafka topic {}",
-                                event.eventType(), event.bookingId(), SSE_TOPIC, ex);
-                    } else {
-                        log.info("Published {} event for booking ID {} to Kafka topic {}",
-                                event.eventType(), event.bookingId(), SSE_TOPIC);
-                    }
-                });
+        // Fire-and-forget: a Kafka outage must never fail or roll back the booking
+        // transaction. KafkaProducer.send() can throw synchronously (e.g. a metadata
+        // TimeoutException when the broker is unreachable), so guard it here; the
+        // producer's max.block.ms is also lowered in application.properties to fail fast.
+        try {
+            kafkaTemplate.send(SSE_TOPIC, event.bookingId().toString(), event)
+                    .whenComplete((result, ex) -> {
+                        if (ex != null) {
+                            log.warn("Could not publish {} event for booking ID {} to Kafka topic {} (Kafka may be down): {}",
+                                    event.eventType(), event.bookingId(), SSE_TOPIC, ex.getMessage());
+                        } else {
+                            log.info("Published {} event for booking ID {} to Kafka topic {}",
+                                    event.eventType(), event.bookingId(), SSE_TOPIC);
+                        }
+                    });
+        } catch (Exception ex) {
+            log.warn("Skipped publishing {} event for booking ID {} to Kafka topic {}: {}",
+                    event.eventType(), event.bookingId(), SSE_TOPIC, ex.getMessage());
+        }
     }
 
     // Called by the Kafka fan-out listener so every instance reaches its own clients

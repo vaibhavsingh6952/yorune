@@ -30,6 +30,9 @@ public class Booking {
     @Column(nullable = false)
     private BookingStatus status;
 
+    // @Builder.Default is required: the Lombok builder ignores field initializers,
+    // so without it createdAt is null and inserts violate the NOT NULL constraint.
+    @Builder.Default
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
 }

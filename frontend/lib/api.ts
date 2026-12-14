@@ -45,5 +45,11 @@ export async function fetchWithAuth(endpoint: string, options: RequestInit = {})
     }
 
     const text = await response.text();
-    return text ? JSON.parse(text) : null;
+    if (!text) return null;
+    // Some endpoints (signup, logout) return plain text rather than JSON.
+    try {
+        return JSON.parse(text);
+    } catch {
+        return text;
+    }
 }

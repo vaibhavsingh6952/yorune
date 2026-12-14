@@ -9,8 +9,10 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -46,7 +48,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthFilter jwtAuthFilter) throws Exception {
         // Auth runs via the HttpOnly "token" cookie (see AuthController), so CSRF
         // protection is mandatory. Double-submit pattern: a readable XSRF-TOKEN
         // cookie must be echoed in the X-XSRF-TOKEN header on every mutating request.
@@ -58,6 +60,22 @@ public class SecurityConfig {
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
             .cors(Customizer.withDefaults()) // resolves the CorsConfigurationSource bean above
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            // XSS / content-exfiltration hardening for a pure JSON API.
+            // default-src 'none' means browsers must not load/execute scripts, styles,
+            // frames, etc. from these endpoints (they return JSON, never HTML).
+            // nosniff blocks MIME-sniffing; DENY blocks clickjacking via framing;
+            // no-referrer stops the auth/origin leaking on navigation away.
+            .headers(headers -> headers
+                    .contentSecurityPolicy(csp -> csp
+                            .policyDirectives("default-src 'none'; frame-ancestors 'none'"))
+                    .contentTypeOptions(Customizer.withDefaults()) // X-Content-Type-Options: nosniff
+                    .frameOptions(frame -> frame.deny())           // X-Frame-Options: DENY
+                    .referrerPolicy(referrer -> referrer
+                            .policy(ReferrerPolicy.NO_REFERRER))   // Referrer-Policy: no-referrer
+            )
+            // Populates the SecurityContext from the HttpOnly "token" JWT cookie so
+            // authenticated endpoints (bookings, resources, ...) actually work.
+            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
             .authorizeHttpRequests(auth -> auth.requestMatchers("/api/auth/**").permitAll()
                                                .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
                                                .anyRequest().authenticated()

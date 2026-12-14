@@ -1,5 +1,6 @@
 package com.booking.backend.controller;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
@@ -29,6 +30,14 @@ public class AuthController {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtils jwtUtils;
+
+    /**
+     * The auth cookie is marked Secure in production (default true). Local dev serves
+     * over http://localhost, where a Secure cookie is not sent back, so
+     * application.properties overrides this to false. Set to true for HTTPS deploys.
+     */
+    @Value("${app.auth.cookie-secure:true}")
+    private boolean cookieSecure;
 
     /**
      * CSRF bootstrap for the SPA. Accessing the token forces generation and the
@@ -72,7 +81,7 @@ public class AuthController {
 
         ResponseCookie jwtCookie = ResponseCookie.from("token", token)
                 .httpOnly(true)
-                .secure(true)
+                .secure(cookieSecure)
                 .path("/")
                 .maxAge(7 * 24 * 60 * 60) 
                 .sameSite("Lax")
@@ -87,7 +96,7 @@ public class AuthController {
     public ResponseEntity<?> logout() {
         ResponseCookie blankCookie = ResponseCookie.from("token", "")
                 .httpOnly(true)
-                .secure(true)
+                .secure(cookieSecure)
                 .path("/")
                 .maxAge(0)
                 .sameSite("Lax")
